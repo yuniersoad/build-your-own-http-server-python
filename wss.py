@@ -10,6 +10,8 @@ from http_models import BodyReader
 WS_OP_DATA_TYPE_TEXT = 0x01
 WS_OP_DATA_TYPE_BINARY = 0x02
 WS_OP_CLOSE = 0x08
+WS_OP_PING = 0x09
+WS_OP_PONG = 0x0A
 
 @dataclass
 class WSMessage:
@@ -98,6 +100,11 @@ class WSServer:
                 await self._handle_close(header)
                 return
 
+            # ping -> pong
+            if header.opcode == WS_OP_PING:
+                await self._handle_ping(header)
+                continue
+
             # new app message starting
             if not in_fragmented_msg:
                 dataq = asyncio.Queue()
@@ -171,6 +178,27 @@ class WSServer:
         await self.qsock.put(encode_ws_frame_header(header) + payload)
         await self.qsock.put(b'') # ends the write resp cycle and closes connection
 
+    async def _handle_ping(self, header: WSFrameHeader) -> None:
+        while self.buf.bytes_used < header.payload_length:
+            n_bytes = await self.loop.sock_recv_into(self.client_socket, self.buf.get_receive_slice())
+            self.buf.feed(n_bytes)
+            if n_bytes == 0:
+                raise Exception('Unexpected EOF in WS frame')
+
+            payload = self.buf.pop_bytes(header.payload_length)
+            if header.masked:
+                payload = bytes(byte ^ header.masking_key[i % 4] for i, byte in enumerate(payload))  
+
+        header = WSFrameHeader(
+            opcode=WS_OP_PONG,
+            fin=True,
+            header_length=0,
+            payload_length=len(payload),
+            masked=False,
+            masking_key=None,
+        )
+
+        await self.qsock.put(encode_ws_frame_header(header) + payload)
 
 def encode_ws_frame_header(header: WSFrameHeader) -> bytes:
     if header.masked:

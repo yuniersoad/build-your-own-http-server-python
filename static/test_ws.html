@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebSocket Echo Test</title>
+</head>
+<body>
+  <h1>WebSocket Echo Test</h1>
+
+  <p>
+    <label for="message">Message:</label>
+    <input id="message" type="text">
+    <button id="send" type="button">Send</button>
+  </p>
+
+  <p id="status">Connecting...</p>
+  <h2>Messages</h2>
+  <ul id="messages"></ul>
+
+  <script>
+    const messageInput = document.getElementById("message");
+    const sendButton = document.getElementById("send");
+    const status = document.getElementById("status");
+    const messages = document.getElementById("messages");
+
+    const ws = new WebSocket("ws://localhost:1234/ws");
+
+    function appendMessage(text) {
+      const item = document.createElement("li");
+      item.textContent = text;
+      messages.appendChild(item);
+    }
+
+    ws.addEventListener("open", () => {
+      status.textContent = "Connected";
+      sendButton.disabled = false;
+    });
+
+    ws.addEventListener("message", (event) => {
+      appendMessage(event.data);
+    });
+
+    ws.addEventListener("error", () => {
+      status.textContent = "WebSocket error";
+    });
+
+    ws.addEventListener("close", (event) => {
+      status.textContent = `Disconnected (code: ${event.code})`;
+      sendButton.disabled = true;
+    });
+
+    sendButton.disabled = true;
+
+    function sendMessage() {
+      const message = messageInput.value;
+
+      if (ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+
+      ws.send(message);
+      messageInput.value = "";
+      messageInput.focus();
+    }
+
+    sendButton.addEventListener("click", sendMessage);
+
+    messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        sendMessage();
+      }
+    });
+  </script>
+</body>
+</html>
