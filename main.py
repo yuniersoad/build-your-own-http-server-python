@@ -8,6 +8,7 @@ import zlib
 from collections.abc import AsyncIterator
 from typing import Awaitable, BinaryIO, Iterable, Optional, Callable
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import unquote
 from http_models import BodyReader, HTTPReq, HTTPRes, HTTPError, STATUS_REASONS
 from wss import WSServer, WSMessage
 from buffer import MyBuffer
@@ -218,7 +219,9 @@ def gzip_filter(original_rader: BodyReader) -> BodyReader:
 
 async def serve_static_file(path: str, req: HTTPReq) -> HTTPRes:
     try:
-        path = './' + path
+        path = os.path.realpath('.' + unquote(path.split('?', 1)[0]))
+        if os.path.commonpath([os.path.realpath('./static'), path]) != os.path.realpath('./static'):
+            return HTTPRes(code=404, headers=[b"Server: my_first_http_server"], body=reader_from_memory(b'not found.\n'), could_compress=False)
         file_stat = os.stat(path)
         if not stat.S_ISREG(file_stat.st_mode):
             return HTTPRes(code=404, headers=[b"Server: my_first_http_server"], body=reader_from_memory(b'not found.\n'), could_compress=False)
@@ -318,13 +321,14 @@ async def handle_ws(loop: asyncio.AbstractEventLoop, client_socket: socket.socke
     )
 
 async def handle_req(req: HTTPReq, body_reader: BodyReader) -> HTTPRes:
-    match req.uri.decode().lower():
+    path = req.uri.decode()
+    match path.lower():
         case '/echo':
             res_body = body_reader
         case '/sheep':
             res_body = reader_from_generator(count_sheep())
         case p if p.startswith('/static'):
-            return await serve_static_file(p, req)
+            return await serve_static_file(path, req)
         case _:
             res_body = reader_from_memory(b"hello world.\n")
 
