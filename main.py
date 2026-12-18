@@ -305,7 +305,8 @@ def get_ws_app(req: HTTPReq):
 
 async def handle_ws(loop: asyncio.AbstractEventLoop, client_socket: socket.socket, buf: MyBuffer, req: HTTPReq, app: Callable[[WSServer], Awaitable[None]]) -> HTTPRes:
     ws_server = WSServer(loop, client_socket, buf)
-    loop.create_task(app(ws_server))
+    app_task = loop.create_task(app(ws_server))
+    ws_server.get_resp_body_reader.close = app_task.cancel
 
     key: bytes = field_get(req.headers, 'Sec-WebSocket-Key')
     return HTTPRes(
