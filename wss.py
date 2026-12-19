@@ -190,9 +190,9 @@ class WSServer:
             if n_bytes == 0:
                 raise Exception('Unexpected EOF in WS frame')
 
-            payload = self.buf.pop_bytes(header.payload_length)
-            if header.masked:
-                payload = bytes(byte ^ header.masking_key[i % 4] for i, byte in enumerate(payload))  
+        payload = self.buf.pop_bytes(header.payload_length)
+        if header.masked:
+            payload = bytes(byte ^ header.masking_key[i % 4] for i, byte in enumerate(payload))
 
         header = WSFrameHeader(
             opcode=WS_OP_PONG,
