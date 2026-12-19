@@ -20,7 +20,7 @@ class WSMessage:
     read: Callable[[], Awaitable[bytes]]
 
     @classmethod
-    def from_bytes(cls, data: bytes) -> "WSMessage":
+    def from_bytes(cls, data: bytes, type: int = WS_OP_DATA_TYPE_TEXT) -> "WSMessage":
         consumed = False
 
         async def read() -> bytes:
@@ -31,7 +31,7 @@ class WSMessage:
             return data
 
         return cls(
-            type=1,  # Text message
+            type=type,
             length=len(data),
             read=read,
         )
@@ -59,7 +59,7 @@ class WSServer:
 
         self.qsock: Queue[bytes|None] = Queue()
 
-        loop.create_task(self._ws_server_recv())
+        self.recv_task = loop.create_task(self._ws_server_recv())
         loop.create_task(self._ws_server_send())
 
         self.respBodyReader = BodyReader(length=-1, read=lambda: self.qsock.get())
@@ -74,8 +74,9 @@ class WSServer:
     async def recv(self) -> WSMessage:
         return await self.qrecv.get()
 
-    def close() -> None:
-        pass
+    async def close(self, code: int = 1000, reason: bytes = b'') -> None:
+        await self.send(WSMessage.from_bytes(code.to_bytes(2, "big") + reason, WS_OP_CLOSE))
+        self.recv_task.cancel()
 
     async def _ws_server_recv(self) -> None:
         in_fragmented_msg = False
@@ -149,6 +150,10 @@ class WSServer:
             
             while (data := await msg.read()) != b'': 
                 await self.qsock.put(data)
+
+            if msg.type == WS_OP_CLOSE:
+                await self.qsock.put(b'')
+                return
 
     async def _handle_close(self, header: WSFrameHeader) -> None:
         while self.buf.bytes_used < header.payload_length:

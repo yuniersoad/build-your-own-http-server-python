@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebSocket Server Close Test</title>
+</head>
+<body>
+  <h1>WebSocket Server Close Test</h1>
+
+  <p id="status">Connecting...</p>
+  <h2>Messages</h2>
+  <ul id="messages"></ul>
+
+  <script>
+    const status = document.getElementById("status");
+    const messages = document.getElementById("messages");
+
+    function appendMessage(text) {
+      const item = document.createElement("li");
+      item.textContent = text;
+      messages.appendChild(item);
+    }
+
+    const ws = new WebSocket("ws://localhost:1234/ws2");
+
+    ws.addEventListener("open", () => {
+      status.textContent = "Connected";
+    });
+
+    ws.addEventListener("message", (event) => {
+      appendMessage(event.data);
+    });
+
+    ws.addEventListener("error", () => {
+      status.textContent = "WebSocket error";
+    });
+
+    ws.addEventListener("close", (event) => {
+      status.textContent = `Closed by server (code: ${event.code}, reason: "${event.reason}")`;
+      appendMessage(`connection closed: ${event.code} ${event.reason}`);
+    });
+  </script>
+</body>
+</html>

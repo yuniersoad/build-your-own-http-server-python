@@ -288,11 +288,12 @@ async def my_ws_app(ws_server: WSServer) -> None:
         await ws_server.send(resp)
 
 async def my_ws_app2(ws_server: WSServer) -> None:
-    while True:
+    for _ in range(5):
         await ws_server.send(WSMessage.from_bytes(b'tick!'))
         await asyncio.sleep(2)
         await ws_server.send(WSMessage.from_bytes(b'tack!'))
         await asyncio.sleep(2)
+    await ws_server.close(1000, b'bye')
                 
 
 def get_ws_app(req: HTTPReq):
